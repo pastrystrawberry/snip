@@ -22,7 +22,7 @@ def _get_setting(name: str, default: str | None = None) -> str | None:
     return default
 
 
-def send_password_reset_code(recipient: str, code: str) -> None:
+def _send_email(recipient: str, subject: str, body: str) -> None:
     host = _get_setting("SMTP_HOST")
     sender = _get_setting("SMTP_FROM")
     if not host or not sender:
@@ -50,13 +50,10 @@ def send_password_reset_code(recipient: str, code: str) -> None:
         raise EmailDeliveryError("SMTP_STARTTLS must be enabled when SMTP auth is used")
 
     message = EmailMessage()
-    message["Subject"] = "Password reset code"
+    message["Subject"] = subject
     message["From"] = sender
     message["To"] = recipient
-    message.set_content(
-        f"Your password reset code is {code}. "
-        "It expires in 10 minutes and can only be used once."
-    )
+    message.set_content(body)
 
     try:
         with smtplib.SMTP(host, port, timeout=10) as client:
@@ -68,3 +65,23 @@ def send_password_reset_code(recipient: str, code: str) -> None:
     except (OSError, smtplib.SMTPException) as exc:
         print(f"SMTP DEBUG: {type(exc).__name__}: {exc}")
         raise EmailDeliveryError("SMTP delivery failed") from exc
+
+
+def send_password_reset_code(recipient: str, code: str) -> None:
+    _send_email(
+        recipient,
+        "Password reset code",
+        f"Your password reset code is {code}. "
+        "It expires in 10 minutes and can only be used once."
+    )
+
+
+def send_password_reset_link(recipient: str, reset_link: str) -> None:
+    _send_email(
+        recipient,
+        "Reset your Snip password",
+        "Use this one-time link to reset your Snip password:\n\n"
+        f"{reset_link}\n\n"
+        "This link expires in 10 minutes and can only be used once. "
+        "If you did not request a reset, you can ignore this email."
+    )

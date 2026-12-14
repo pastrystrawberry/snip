@@ -659,6 +659,11 @@ class Workspace(Base):
             name="uq_workspace_id_tenant"
         ),
     )
+    tenant = relationship(
+        "Tenant",
+        back_populates="workspaces"
+    )
+
     members = relationship(
     "WorkspaceMember",
     back_populates="workspace",

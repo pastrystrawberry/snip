@@ -1,4 +1,6 @@
 
+from typing import Literal
+
 from pydantic import BaseModel, EmailStr, Field, ConfigDict
 
 
@@ -74,10 +76,11 @@ class LogoutRequest(BaseModel):
 #password management
 class ForgotPasswordRequest(BaseModel):
     email: EmailStr
+    method: Literal["otp", "link"] = "otp"
 
 
 class ResetPasswordRequest(BaseModel):
-    reset_token: str = Field(min_length=6, max_length=6)
+    reset_token: str = Field(min_length=6, max_length=128)
     new_password: str = Field(min_length=8, max_length=128)
 
 

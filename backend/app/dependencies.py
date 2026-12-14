@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from jose import jwt, JWTError
 
 from app.database import get_db
-from app.models import User, Tenant
+from app.models import User, Tenant, UserRole
 from app.core.security import SECRET_KEY, ALGORITHM
 
 oauth2_scheme = OAuth2PasswordBearer(

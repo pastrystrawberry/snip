@@ -22,6 +22,12 @@ from app.workspaces.delete import router as workspace_delete_router
 from app.workspaces.get import router as workspace_get_router
 from app.workspaces.members import router as workspace_members_router
 from app.workspaces.update import router as workspace_update_router
+from app.users.create import router as user_create_router
+from app.users.get import router as user_get_router
+from app.urls import create, get, update, delete, redirect
+from app.analytics.clicks import router as analytics_router
+from app.tenants.get import router as tenant_get_router
+from app.tenants.delete import router as tenant_delete_router
 app = FastAPI(
     title="SNIP API",
     description="Multi-tenant SaaS URL Shortener API",
@@ -60,6 +66,63 @@ app.include_router(workspace_members_router, tags=["Workspaces"])
 app.include_router(workspace_update_router, tags=["Workspaces"])
 app.include_router(workspace_get_router, tags=["Workspaces"])
 app.include_router(workspace_delete_router, tags=["Workspaces"])
+
+app.include_router(
+    user_create_router,
+    prefix="/users",
+    tags=["Users"]
+)
+app.include_router(
+    user_get_router,
+    prefix="/users",
+    tags=["Users"]
+)
+
+app.include_router(
+    tenant_get_router,
+    prefix="/tenants",
+    tags=["Tenants"]
+)
+app.include_router(
+    tenant_delete_router,
+    prefix="/tenants",
+    tags=["Tenants"]
+)
+
+app.include_router(
+    create.router,
+    prefix="/urls",
+    tags=["URLs"]
+)
+
+app.include_router(
+    get.router,
+    prefix="/urls",
+    tags=["URLs"]
+)
+
+app.include_router(
+    update.router,
+    prefix="/urls",
+    tags=["URLs"]
+)
+
+app.include_router(
+    delete.router,
+    prefix="/urls",
+    tags=["URLs"]
+)
+
+app.include_router(
+    redirect.router,
+    tags=["Redirect"]
+)
+
+app.include_router(
+    analytics_router,
+    prefix="/analytics",
+    tags=["Analytics"]
+)
 
 app.include_router(
     signin_router,

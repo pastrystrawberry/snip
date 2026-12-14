@@ -2,8 +2,8 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import Workspace
-from app.core.permissions import require_workspace_creator
+from app.models import Workspace, WorkspaceMember
+from app.dependencies import require_workspace_creator
 from app.workspaces.workspaceschema import (
     WorkspaceCreateRequest,
     WorkspaceResponse
@@ -29,6 +29,15 @@ def create_workspace(
     )
 
     db.add(workspace)
+    db.flush()
+
+    membership = WorkspaceMember(
+        tenant_id=current_user.tenant_id,
+        workspace_id=workspace.id,
+        user_id=current_user.id,
+        added_by=current_user.id
+    )
+    db.add(membership)
     db.commit()
     db.refresh(workspace)
 

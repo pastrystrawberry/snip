@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import Workspace, User
-from app.core.permissions import require_workspace_creator
+from app.dependencies import require_workspace_creator
 from app.workspaces.workspaceschema import WorkspaceCreateRequest
 
 router = APIRouter()

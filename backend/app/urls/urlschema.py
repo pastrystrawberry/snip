@@ -1,12 +1,13 @@
 
 from datetime import datetime
 
-from pydantic import BaseModel, Field, HttpUrl, ConfigDict
+from pydantic import BaseModel, Field, HttpUrl, ConfigDict, computed_field
 
 
 # Create short URL
 class URLCreate(BaseModel):
     original_url: HttpUrl
+    workspace_id: int
     custom_alias: str | None = Field(
         default=None,
         min_length=3,
@@ -19,6 +20,7 @@ class URLCreate(BaseModel):
 # Update URL
 class URLUpdate(BaseModel):
     original_url: HttpUrl | None = None
+    is_active: bool | None = None
     expires_at: datetime | None = None
 
 
@@ -32,6 +34,7 @@ class URLResponse(BaseModel):
     id: int
     uid: str
     original_url: str
+    workspace_id: int
     user_id: int
     tenant_id: int
     is_custom_alias: bool
@@ -42,6 +45,21 @@ class URLResponse(BaseModel):
     updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+    @computed_field
+    @property
+    def qr_code_url(self) -> str:
+        return f"/urls/{self.uid}/qr"
+
+
+URLOut = URLResponse
+
+
+class URLList(BaseModel):
+    total: int
+    page: int
+    limit: int
+    urls: list[URLOut]
 
 
 # URL click response
@@ -54,6 +72,12 @@ class URLClickResponse(BaseModel):
     country_code: str | None
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class URLAnalytics(BaseModel):
+    url_id: int
+    total_clicks: int
+    clicks: list[URLClickResponse]
 
 
 # URL analytics response

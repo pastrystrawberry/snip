@@ -2,9 +2,11 @@ import hashlib
 import secrets
 from datetime import datetime, timedelta, timezone
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models import Tenant, User, UserRole, AuthSession
+from app.tenants.create import create_tenant
 from app.core.security import (
     hash_password,
     verify_password,
@@ -14,26 +16,25 @@ from app.core.security import (
 
 def register_admin(data, db: Session):
     try:
+        email = data.email.strip().lower()
+        email_domain = email.rsplit("@", 1)[-1]
+        company_domain = data.domain_name.strip().lstrip("@").lower()
+        if email_domain != company_domain:
+            raise ValueError("Use an email address from your company domain")
+
         existing_user = db.query(User).filter(
-            User.email == data.email
+            func.lower(User.email) == email
         ).first()
         if existing_user:
             raise ValueError("Email already registered")
-        existing_domain = db.query(Tenant).filter(
-            Tenant.domain_name == data.domain_name
-        ).first()
-        if existing_domain:
-            raise ValueError("Company already exists")
-        tenant = Tenant(
+        tenant = create_tenant(
             company_name=data.company_name,
             domain_name=data.domain_name,
-            is_active=True
+            db=db
         )
-        db.add(tenant)
-        db.flush()
         user = User(
             name=data.name,
-            email=data.email,
+            email=email,
             password_hash=hash_password(data.password),
             tenant_id=tenant.id,
             role=UserRole.admin,
@@ -54,8 +55,9 @@ def register_admin(data, db: Session):
 
 def register_users(data, db: Session, admin: User):
     try:
+        email = data.email.strip().lower()
         existing_user = db.query(User).filter(
-            User.email == data.email
+            func.lower(User.email) == email
         ).first()
 
         if existing_user:
@@ -66,6 +68,10 @@ def register_users(data, db: Session, admin: User):
         ).first()
         if not tenant or not tenant.is_active:
             raise ValueError("Company is inactive")
+        email_domain = email.rsplit("@", 1)[-1]
+        company_domain = tenant.domain_name.strip().lstrip("@").lower()
+        if email_domain != company_domain:
+            raise ValueError("Only users with your company email domain can join")
         try:
             role= UserRole(data.role)
         except ValueError:
@@ -76,7 +82,7 @@ def register_users(data, db: Session, admin: User):
 
         user = User(
             name=data.name,
-            email=data.email,
+            email=email,
             password_hash=hash_password(temp_password),
             tenant_id=admin.tenant_id,
             role=role,
@@ -96,8 +102,9 @@ def register_users(data, db: Session, admin: User):
         raise
 from app.core.security import verify_password
 def login_users(data, db: Session):
+    email = data.email.strip().lower()
     user = db.query(User).filter(
-        User.email == data.email
+        func.lower(User.email) == email
     ).first()
     if not user or not user.password_hash:
         raise ValueError("Invalid email or password")

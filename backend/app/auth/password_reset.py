@@ -1,10 +1,13 @@
 
 import hashlib
+import os
 import secrets
 
 from datetime import datetime, timedelta, timezone
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, BackgroundTasks, HTTPException
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -13,7 +16,7 @@ from app.auth.authschema import (
     ForgotPasswordRequest,
     ResetPasswordRequest
 )
-from app.core.email import send_password_reset_code
+from app.core.email import send_password_reset_code, send_password_reset_link
 from app.core.security import hash_password
 
 
@@ -26,6 +29,12 @@ def generate_reset_code():
     return code, code_hash
 
 
+def generate_reset_link_token():
+    token = secrets.token_urlsafe(32)
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    return token, token_hash
+
+
 @router.post("/forgot-password")
 def forgot_password(
     data: ForgotPasswordRequest,
@@ -33,11 +42,11 @@ def forgot_password(
     db: Session = Depends(get_db)
 ):
     user = db.query(User).filter(
-        User.email == data.email
+        func.lower(User.email) == str(data.email).strip().lower()
     ).first()
 
     generic_response = {
-        "message": "If the account exists, a reset code will be sent."
+        "message": "If the account exists, password reset instructions will be sent."
     }
 
     if not user or not user.is_active:
@@ -53,7 +62,10 @@ def forgot_password(
         {"used_at": now},
         synchronize_session=False
     )
-    code, code_hash = generate_reset_code()
+    if data.method == "link":
+        reset_token, code_hash = generate_reset_link_token()
+    else:
+        reset_token, code_hash = generate_reset_code()
 
     reset_code = PasswordResetCode(
         user_id=user.id,
@@ -64,11 +76,20 @@ def forgot_password(
     db.add(reset_code)
     db.commit()
 
-    background_tasks.add_task(
-        send_password_reset_code,
-        user.email,
-        code
-    )
+    if data.method == "link":
+        frontend_url = os.getenv("FRONTEND_URL", "http://localhost:5173").rstrip("/")
+        reset_link = f"{frontend_url}/?{urlencode({'reset_token': reset_token})}"
+        background_tasks.add_task(
+            send_password_reset_link,
+            user.email,
+            reset_link
+        )
+    else:
+        background_tasks.add_task(
+            send_password_reset_code,
+            user.email,
+            reset_token
+        )
 
     return generic_response
 

@@ -2,10 +2,58 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import Workspace, WorkspaceMember, User
-from app.core.permissions import require_workspace_creator
+from app.models import Workspace, WorkspaceMember, User, UserRole
+from app.dependencies import get_current_user, require_workspace_creator
 
 router = APIRouter()
+
+
+@router.get("/workspaces/{workspace_id}/members")
+def get_workspace_members(
+    workspace_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    workspace = db.query(Workspace).filter(
+        Workspace.id == workspace_id,
+        Workspace.tenant_id == current_user.tenant_id
+    ).first()
+
+    if not workspace:
+        raise HTTPException(status_code=404, detail="Workspace not found")
+
+    has_access = db.query(WorkspaceMember.id).filter(
+        WorkspaceMember.workspace_id == workspace_id,
+        WorkspaceMember.user_id == current_user.id,
+        WorkspaceMember.tenant_id == current_user.tenant_id
+    ).first()
+
+    if not has_access and current_user.role not in (
+        UserRole.admin,
+        UserRole.coordinator
+    ):
+        raise HTTPException(status_code=403, detail="No workspace access")
+
+    members = db.query(User).join(
+        WorkspaceMember,
+        (WorkspaceMember.user_id == User.id)
+        & (WorkspaceMember.tenant_id == User.tenant_id)
+    ).filter(
+        WorkspaceMember.workspace_id == workspace_id,
+        WorkspaceMember.tenant_id == current_user.tenant_id,
+        User.tenant_id == current_user.tenant_id
+    ).order_by(User.name).all()
+
+    return [
+        {
+            "id": member.id,
+            "name": member.name,
+            "email": member.email,
+            "role": member.role.value,
+            "is_active": member.is_active
+        }
+        for member in members
+    ]
 
 
 # ADD MEMBER
