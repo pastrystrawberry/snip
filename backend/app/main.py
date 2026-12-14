@@ -28,6 +28,7 @@ from app.urls import create, get, update, delete, redirect
 from app.analytics.clicks import router as analytics_router
 from app.tenants.get import router as tenant_get_router
 from app.tenants.delete import router as tenant_delete_router
+from app.core.storage import create_bucket
 app = FastAPI(
     title="SNIP API",
     description="Multi-tenant SaaS URL Shortener API",
@@ -36,7 +37,9 @@ app = FastAPI(
 from app.auth.google import router as google_router
 
 app.include_router(google_router)
-
+@app.on_event("startup")
+def startup_event():
+    create_bucket()
 # Required for Authlib OAuth state management
 session_secret = os.getenv("SESSION_SECRET_KEY")
 

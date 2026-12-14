@@ -1,14 +1,18 @@
 
 import os
+import logging
 from io import BytesIO
 
 import qrcode
+from minio.error import MinioException
 from qrcode.image.svg import SvgPathImage
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi import Request
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
+from urllib3.exceptions import HTTPError as Urllib3HTTPError
 
+from app.core.storage import upload_bytes
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.models import URL, WorkspaceMember
@@ -16,6 +20,7 @@ from app.urls.urlschema import URLList, URLOut
 
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 @router.get("/{uid}/qr", name="get_url_qr")
@@ -60,9 +65,19 @@ def get_url_qr(
     image = qr_code.make_image(image_factory=SvgPathImage)
     output = BytesIO()
     image.save(output)
+    qr_svg = output.getvalue()
+    object_name = f"tenants/{current_user.tenant_id}/qrcodes/{url.uid}.svg"
+    try:
+        upload_bytes(object_name, qr_svg, "image/svg+xml")
+    except (MinioException, Urllib3HTTPError):
+        logger.exception("Could not store QR code object %s", object_name)
+        raise HTTPException(
+            status_code=503,
+            detail="QR code storage is temporarily unavailable"
+        ) from None
 
     return Response(
-        content=output.getvalue(),
+        content=qr_svg,
         media_type="image/svg+xml",
         headers={
             "Content-Disposition": f'inline; filename="{url.uid}-qr.svg"'

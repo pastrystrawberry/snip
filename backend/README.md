@@ -36,3 +36,10 @@ handoff can be exchanged without exposing tokens in the URL.
 Password reset can deliver either a six-digit code or a one-time link. Both
 are valid for 10 minutes and can be used once; SMTP must be configured for
 delivery.
+
+Generated QR-code SVGs are stored in the configured MinIO bucket at
+`tenants/<tenant_id>/qrcodes/<short_url_uid>.svg`. Set `MINIO_ENDPOINT`,
+`MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_BUCKET_NAME`, and
+`MINIO_SECURE` in the backend environment. The authenticated QR endpoint still
+returns the SVG directly to preserve the existing API; the object is private
+and is not exposed as a public bucket URL.

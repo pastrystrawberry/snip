@@ -1,1 +1,3 @@
 qrcode>=7.4,<9
+minio
+qrcode[pil]

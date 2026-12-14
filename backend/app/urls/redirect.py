@@ -31,7 +31,6 @@ def redirect_url(
     if url.expires_at and url.expires_at <= datetime.utcnow():
         raise HTTPException(410, "This URL has expired")
 
-    # Increment click count
     url.clicks_count += 1
 
     # Record click
