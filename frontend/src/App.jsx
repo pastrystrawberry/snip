@@ -1276,6 +1276,9 @@ function LinkModal({ url, workspaces, workspaceId, onClose, onSave }) {
   const [customAlias, setCustomAlias] = useState(url?.is_custom_alias ? url.uid : "");
   const [selectedWorkspace, setSelectedWorkspace] = useState(String(url?.workspace_id || workspaceId || ""));
   const [expiresAt, setExpiresAt] = useState(url?.expires_at ? new Date(url.expires_at).toISOString().slice(0, 16) : "");
+  const [rateLimitEnabled, setRateLimitEnabled] = useState(false);
+  const [maxRequests, setMaxRequests] = useState("10");
+  const [rateLimitWindow, setRateLimitWindow] = useState("60");
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState("");
 
@@ -1300,6 +1303,9 @@ function LinkModal({ url, workspaces, workspaceId, onClose, onSave }) {
           workspace_id: Number(selectedWorkspace),
           ...(customAlias.trim() ? { custom_alias: customAlias.trim() } : {}),
           ...(expiresAt ? { expires_at: new Date(expiresAt).toISOString() } : {}),
+          rate_limit_enabled: rateLimitEnabled,
+          max_requests: Number(maxRequests),
+          rate_limit_window: Number(rateLimitWindow),
         };
     await onSave(payload);
     setBusy(false);
@@ -1315,6 +1321,43 @@ function LinkModal({ url, workspaces, workspaceId, onClose, onSave }) {
             <label className="field"><span>Workspace</span><select value={selectedWorkspace} onChange={(event) => setSelectedWorkspace(event.target.value)} required>{workspaces.map((workspace) => <option value={workspace.id} key={workspace.id}>{workspace.name}</option>)}</select></label>
             <Field label="Custom alias" name="custom_alias" value={customAlias} onChange={(event) => setCustomAlias(event.target.value)} minLength={3} maxLength={50} pattern="[a-zA-Z0-9_-]+" placeholder="Optional · letters, numbers, _ or -" />
             <Field label="Expiration date" name="expires_at" type="datetime-local" value={expiresAt} onChange={(event) => setExpiresAt(event.target.value)} />
+            <section className="rate-limit-setting" aria-labelledby="rate-limit-heading">
+              <label className="rate-limit-toggle">
+                <input
+                  type="checkbox"
+                  checked={rateLimitEnabled}
+                  onChange={(event) => setRateLimitEnabled(event.target.checked)}
+                />
+                <span>
+                  <strong id="rate-limit-heading">Limit link visits</strong>
+                  <small>Cap requests from each visitor using a sliding window.</small>
+                </span>
+              </label>
+              {rateLimitEnabled && (
+                <div className="rate-limit-fields">
+                  <Field
+                    label="Maximum requests"
+                    name="max_requests"
+                    type="number"
+                    min="1"
+                    max="10000"
+                    value={maxRequests}
+                    onChange={(event) => setMaxRequests(event.target.value)}
+                    required
+                  />
+                  <Field
+                    label="Window (seconds)"
+                    name="rate_limit_window"
+                    type="number"
+                    min="1"
+                    max="86400"
+                    value={rateLimitWindow}
+                    onChange={(event) => setRateLimitWindow(event.target.value)}
+                    required
+                  />
+                </div>
+              )}
+            </section>
           </>
         )}
         {formError && <ErrorMessage>{formError}</ErrorMessage>}
