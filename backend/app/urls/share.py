@@ -1,3 +1,5 @@
+"""Validate URL ownership and viewer membership before publishing a share event."""
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
@@ -17,6 +19,7 @@ async def share_url(
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
+    """Queue a URL-share event only for its owner and an active workspace viewer."""
     url = db.query(URL).filter(
         URL.id == url_id,
         URL.tenant_id == current_user.tenant_id,

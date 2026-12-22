@@ -1,4 +1,6 @@
 
+"""Claim queued reports, generate tenant CSVs, upload them, and retry failures."""
+
 import asyncio
 import json
 from datetime import datetime, timedelta, timezone
@@ -19,6 +21,12 @@ from app.core.storage import upload_bytes
 
 
 async def process_report(message):
+    """Atomically claim a queued report, build tenant CSV data, and upload it.
+
+    A conditional status update prevents two consumers from generating the same
+    report concurrently. Success stores the MinIO object path and seven-day
+    expiry; failures are handled by the outer consumer retry loop.
+    """
     event = json.loads(message.body.decode())
     report_id = event["report_id"]
     tenant_id = event["tenant_id"]
@@ -76,6 +84,7 @@ async def process_report(message):
 
 
 async def main():
+    """Declare the report build queue and run its retry-aware consumer loop."""
     channel = await get_channel()
     await channel.set_qos(prefetch_count=1)
 
@@ -160,6 +169,7 @@ async def main():
 
 
 async def run():
+    """Own report-worker startup and guarantee AMQP cleanup on shutdown."""
     try:
         await main()
     finally:

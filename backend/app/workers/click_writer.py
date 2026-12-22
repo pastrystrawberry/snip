@@ -1,4 +1,6 @@
 
+"""Batch-consume click events and persist idempotent click/count updates."""
+
 import asyncio
 import json
 
@@ -23,6 +25,7 @@ BATCH_TIMEOUT = 1
 
 
 async def handle_failed_batch(messages, channel):
+    """Route each failed click to the retry delay or terminal DLQ by attempt count."""
     retry_exchange = await channel.get_exchange(DLX_EXCHANGE)
 
     for message in messages:
@@ -58,6 +61,12 @@ async def handle_failed_batch(messages, channel):
 
 
 async def process_batch(messages, channel):
+    """Persist a click batch idempotently and increment counts only for new rows.
+
+    PostgreSQL's unique event ID makes replay safe: only rows returned by the
+    insert are counted. The batch transaction is rolled back on error, then the
+    original messages are routed for retry or dead-letter handling.
+    """
     try:
         events = [
             json.loads(message.body.decode("utf-8"))
@@ -121,6 +130,7 @@ async def process_batch(messages, channel):
 
 
 async def start_worker():
+    """Configure prefetch and pull bounded batches for the click persistence loop."""
     channel = await get_channel()
 
     await channel.set_qos(
@@ -172,6 +182,7 @@ async def start_worker():
 
 
 async def main():
+    """Run the click consumer and close shared AMQP resources when it exits."""
     try:
         await start_worker()
     finally:

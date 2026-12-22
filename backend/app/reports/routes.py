@@ -1,3 +1,5 @@
+"""Authenticated report queue, status, and signed-download API."""
+
 import hashlib
 import secrets
 
@@ -17,6 +19,18 @@ from app.core.storage import generate_presigned_download_url
 router = APIRouter()
 
 
+@router.get("/", response_model=list[ReportResponse])
+def list_reports(
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    """List recent reports only for the authenticated requester and tenant."""
+    return db.query(Report).filter(
+        Report.tenant_id == current_user.tenant_id,
+        Report.requested_by == current_user.id,
+    ).order_by(Report.created_at.desc()).limit(50).all()
+
+
 @router.post(
     "/",
     response_model=ReportResponse,
@@ -26,6 +40,7 @@ async def create_report(
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user)
 ):
+    """Persist a queued report before publishing the asynchronous build request."""
     report = Report(
         tenant_id=current_user.tenant_id,
         requested_by=current_user.id,
@@ -58,6 +73,7 @@ def get_report(
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user)
 ):
+    """Fetch one report only within both the caller's tenant and requester scope."""
     report = db.query(Report).filter(
         Report.id == report_id,
         Report.tenant_id == current_user.tenant_id,
@@ -79,6 +95,7 @@ def download_report(
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user)
 ):
+    """Return a short-lived MinIO URL only to the requesting user and tenant."""
     report = db.query(Report).filter(
         Report.id == report_id,
         Report.tenant_id == current_user.tenant_id,

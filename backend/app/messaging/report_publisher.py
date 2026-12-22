@@ -1,3 +1,5 @@
+"""Publish report IDs to the asynchronous report-build queue."""
+
 import json
 import aio_pika
 
@@ -9,6 +11,7 @@ REPORT_ROUTING_KEY = "report.build"
 
 
 async def publish_report(report_id: int, tenant_id: int):
+    """Publish the report ID and tenant ID to the durable report-build queue."""
     channel = await get_channel()
 
     exchange = await channel.declare_exchange(

@@ -1,4 +1,6 @@
 
+"""Validate and rotate opaque refresh credentials into new SNIP token pairs."""
+
 import hashlib
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -11,6 +13,7 @@ from app.auth.authschema import RefreshRequest, RefreshResponse
 router = APIRouter()
 REFRESH_TOKEN_EXPIRE_DAYS = 7
 def hash_refresh_token(token: str) -> str:
+    """Derive the lookup value stored in the database from a bearer refresh token."""
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 @router.post(
     "/refresh",
@@ -21,6 +24,12 @@ def refresh_access_token(
     data: RefreshRequest,
     db: Session = Depends(get_db)
 ):
+    """Validate, rotate, and persist a refresh session before returning new tokens.
+
+    The opaque raw refresh token is never looked up directly: its SHA-256 digest
+    must match an unrevoked, unexpired session. The same row receives the next
+    digest and expiry, making the previous refresh token unusable after commit.
+    """
     now = datetime.now(timezone.utc)
 
     token_hash = hash_refresh_token(data.refresh_token)

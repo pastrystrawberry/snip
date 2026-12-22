@@ -1,3 +1,5 @@
+"""Create tenant rows inside a caller-owned registration transaction."""
+
 from sqlalchemy.orm import Session
 
 from app.models import Tenant
@@ -8,6 +10,7 @@ def create_tenant(
     domain_name: str,
     db: Session
 ) -> Tenant:
+    """Stage a tenant row in the caller's transaction; the caller commits it."""
     existing_tenant = db.query(Tenant).filter(
         Tenant.domain_name == domain_name
     ).first()

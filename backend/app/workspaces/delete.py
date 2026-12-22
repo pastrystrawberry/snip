@@ -1,3 +1,5 @@
+"""Delete a workspace after role and tenant checks; ORM relationships own cleanup."""
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -14,6 +16,7 @@ def delete_workspace(
     current_user: User = Depends(require_workspace_creator),
     db: Session = Depends(get_db)
 ):
+    """Delete an authorized tenant workspace through SQLAlchemy relationships."""
     workspace = db.query(Workspace).filter(
         Workspace.id == workspace_id,
         Workspace.tenant_id == current_user.tenant_id

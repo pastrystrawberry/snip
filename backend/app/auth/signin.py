@@ -1,3 +1,5 @@
+"""Credential-login HTTP route; delegates verification and session creation."""
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from app.database import get_db
@@ -6,6 +8,7 @@ from app.auth.authservice import login_users, create_user_session
 router = APIRouter()
 @router.post("/login", status_code=200)
 def login(data: LoginRequest, db: Session = Depends(get_db)):
+    """Authenticate credentials, persist a refresh session, and return SNIP tokens."""
     try:
         user = login_users(data, db)
 

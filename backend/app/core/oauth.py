@@ -1,3 +1,10 @@
+"""Register Google's OIDC discovery metadata and requested identity scopes.
+
+The provider URL supplies endpoints and signing metadata to Authlib; the app
+requests OpenID identity, email, and profile claims, then applies its own tenant
+and role policy after the callback.
+"""
+
 import os
 from authlib.integrations.starlette_client import OAuth
 from dotenv import load_dotenv

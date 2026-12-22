@@ -1,4 +1,6 @@
 
+"""Pydantic wire contracts for short links, click data, and generated reports."""
+
 from datetime import datetime
 
 from pydantic import BaseModel, Field, HttpUrl, ConfigDict, computed_field
@@ -6,6 +8,7 @@ from pydantic import BaseModel, Field, HttpUrl, ConfigDict, computed_field
 
 # Create short URL
 class URLCreate(BaseModel):
+    """Validate destination, workspace, alias, expiry, and request-limit settings."""
     original_url: HttpUrl
     workspace_id: int
     custom_alias: str | None = Field(
@@ -22,6 +25,7 @@ class URLCreate(BaseModel):
 
 # Update URL
 class URLUpdate(BaseModel):
+    """Validate fields accepted by URL PATCH operations."""
     original_url: HttpUrl | None = None
     is_active: bool | None = None
     expires_at: datetime | None = None
@@ -32,11 +36,13 @@ class URLUpdate(BaseModel):
 
 # URL status update
 class URLStatusUpdate(BaseModel):
+    """Represent a URL active-flag update for callers that use this contract."""
     is_active: bool
 
 
 # URL response
 class URLResponse(BaseModel):
+    """Expose URL fields and map internal rate_limit_en to the API field name."""
     id: int
     uid: str
     original_url: str
@@ -58,6 +64,7 @@ class URLResponse(BaseModel):
     @computed_field
     @property
     def qr_code_url(self) -> str:
+        """Expose the authenticated endpoint that returns this URL's QR SVG."""
         return f"/urls/{self.uid}/qr"
 
 
@@ -65,6 +72,7 @@ URLOut = URLResponse
 
 
 class URLList(BaseModel):
+    """Wrap one page of URL results with pagination metadata."""
     total: int
     page: int
     limit: int
@@ -73,6 +81,7 @@ class URLList(BaseModel):
 
 # URL click response
 class URLClickResponse(BaseModel):
+    """Serialize one persisted click event returned by analytics."""
     id: int
     url_id: int
     clicked_at: datetime
@@ -84,6 +93,7 @@ class URLClickResponse(BaseModel):
 
 
 class URLAnalytics(BaseModel):
+    """Return click rows and the total currently computed by the analytics route."""
     url_id: int
     total_clicks: int
     clicks: list[URLClickResponse]
@@ -91,6 +101,7 @@ class URLAnalytics(BaseModel):
 
 # URL analytics response
 class URLAnalyticsResponse(BaseModel):
+    """Alternative aggregate analytics shape retained in the schema module."""
     url_id: int
     uid: str
     original_url: str
@@ -103,6 +114,7 @@ from enum import Enum
 
 
 class ReportStatusEnum(str, Enum):
+    """Wire-level report states shared with the report API response."""
     queued = "queued"
     running = "running"
     ready = "ready"
@@ -110,6 +122,7 @@ class ReportStatusEnum(str, Enum):
 
 
 class ReportResponse(BaseModel):
+    """Expose report lifecycle metadata without internal storage credentials."""
     id: int
     status: ReportStatusEnum
     created_at: datetime
@@ -121,5 +134,6 @@ class ReportResponse(BaseModel):
 
 
 class ReportDownloadResponse(BaseModel):
+    """Return a signed file URL and its effective expiry time."""
     download_url: str
     expires_at: datetime

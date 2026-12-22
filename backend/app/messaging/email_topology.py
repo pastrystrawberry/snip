@@ -1,3 +1,5 @@
+"""Declare the durable email queue, timed retries, and terminal dead-letter queue."""
+
 import aio_pika
 from aio_pika import ExchangeType
 
@@ -19,6 +21,7 @@ EMAIL_DLQ_KEY = "email.failed"
 
 
 async def declare_email_topology(channel: aio_pika.abc.AbstractChannel):
+    """Declare priority email delivery, three TTL retry queues, and a terminal DLQ."""
     exchange = await channel.declare_exchange(
         EMAIL_EXCHANGE, ExchangeType.DIRECT, durable=True
     )

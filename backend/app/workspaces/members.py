@@ -1,3 +1,5 @@
+"""Read and mutate workspace membership with tenant-aware authorization checks."""
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -14,6 +16,7 @@ def get_workspace_members(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
+    """List members after checking tenant ownership and workspace visibility."""
     workspace = db.query(Workspace).filter(
         Workspace.id == workspace_id,
         Workspace.tenant_id == current_user.tenant_id
@@ -67,6 +70,7 @@ def add_workspace_member(
     current_user: User = Depends(require_workspace_creator),
     db: Session = Depends(get_db)
 ):
+    """Add a same-tenant user using the composite tenant/workspace constraints."""
     workspace = db.query(Workspace).filter(
         Workspace.id == workspace_id,
         Workspace.tenant_id == current_user.tenant_id
@@ -123,6 +127,7 @@ def remove_workspace_member(
     current_user: User = Depends(require_workspace_creator),
     db: Session = Depends(get_db)
 ):
+    """Remove a membership edge; this does not deactivate the tenant user."""
     member = db.query(WorkspaceMember).filter(
         WorkspaceMember.workspace_id == workspace_id,
         WorkspaceMember.user_id == user_id,

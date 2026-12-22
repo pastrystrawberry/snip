@@ -1,3 +1,9 @@
+"""Admin endpoints to issue invitations and manually retry failed email jobs.
+
+The module stores only invitation token hashes and delegates delivery to the
+shared EmailJob/RabbitMQ flow. It currently has no route that consumes an invite.
+"""
+
 import hashlib
 import os
 import secrets
@@ -25,6 +31,12 @@ async def create_invitation(
     db: Session = Depends(get_db),
     admin: User = Depends(require_admin),
 ):
+    """Create a hashed, expiring invitation and queue its email for an admin.
+
+    The invitation and EmailJob are committed before AMQP publication. This
+    module currently exposes creation and failed-email retry only; although an
+    acceptance schema exists, no invitation-acceptance route is registered.
+    """
     email = str(data.email).strip().lower()
 
     if data.role == UserRole.admin:
@@ -116,6 +128,7 @@ async def retry_failed_email(
     db: Session = Depends(get_db),
     admin: User = Depends(require_admin),
 ):
+    """Reset a failed email job's counters and republish its existing event ID."""
     job = db.query(EmailJob).filter(
         EmailJob.id == job_id
     ).with_for_update().first()

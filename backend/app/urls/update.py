@@ -1,4 +1,6 @@
 
+"""Update URL fields after tenant, workspace, role, and ownership validation."""
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
@@ -18,6 +20,7 @@ def update_url(
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user)
 ):
+    """Apply only supplied fields after tenant, membership, role, and ownership checks."""
     url = db.query(URL).filter(
         URL.uid == uid,
         URL.tenant_id == current_user.tenant_id

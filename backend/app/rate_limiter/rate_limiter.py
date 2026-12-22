@@ -1,3 +1,5 @@
+"""Apply a Redis Lua sliding-window limit to public short-link redirects."""
+
 import math
 import os
 import uuid
@@ -47,6 +49,7 @@ return {0, current, retry_after_ms}
 
 
 def _check_rate_limit(url: URL, request: Request) -> None:
+    """Apply the per-URL sliding window in Redis and fail closed on Redis errors."""
     if not url.rate_limit_en:
         return
 
@@ -84,7 +87,9 @@ RedirectHandler = Callable[[URL, Request, Session], RedirectResponse]
 
 
 def rate_limit():
+    """Wrap redirect handlers so the Redis check runs before destination work."""
     def decorator(func):
+        """Preserve sync/async handler shape while inserting the shared limit check."""
         if iscoroutinefunction(func):
 
             @wraps(func)
@@ -93,6 +98,7 @@ def rate_limit():
                 request: Request,
                 db: Session,
             ):
+                """Await the original async handler only after the limit permits it."""
                 _check_rate_limit(url, request)
                 return await func(url, request, db)
 
@@ -104,6 +110,7 @@ def rate_limit():
             request: Request,
             db: Session,
         ):
+            """Call the original sync handler only after the limit permits it."""
             _check_rate_limit(url, request)
             return func(url, request, db)
 

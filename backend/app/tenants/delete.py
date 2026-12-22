@@ -1,3 +1,5 @@
+"""Admin endpoint that deactivates the current tenant without deleting its data."""
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -14,6 +16,7 @@ def deactivate_current_tenant(
     current_user: User = Depends(require_admin),
     db: Session = Depends(get_db)
 ):
+    """Disable the current tenant without deleting its users or business data."""
     tenant = db.query(Tenant).filter(
         Tenant.id == current_user.tenant_id
     ).first()

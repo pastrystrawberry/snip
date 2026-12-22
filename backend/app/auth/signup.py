@@ -1,4 +1,6 @@
 
+"""Public tenant-registration route for creating the first workspace admin."""
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
@@ -11,6 +13,7 @@ def register(
     data: RegisterRequest,
     db: Session = Depends(get_db)
 ):
+    """Validate the public registration payload and delegate the transaction."""
     try:
         user, tenant = register_admin(data, db)
         return {

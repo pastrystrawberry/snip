@@ -1,3 +1,9 @@
+"""Manual idempotency probe that publishes the same click event twice.
+
+Observe the click writer and database to verify the unique event ID suppresses
+the second insert/count increment; this script requires a test RabbitMQ broker.
+"""
+
 import asyncio
 import json
 import aio_pika
@@ -11,6 +17,7 @@ from app.messaging.topology import (
 )
 
 async def main():
+    """Publish one identical event twice to exercise consumer deduplication."""
     channel = await get_channel()
 
     exchange = await channel.get_exchange(CLICKS_EXCHANGE)

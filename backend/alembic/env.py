@@ -1,4 +1,11 @@
 
+"""Configure Alembic against the application's SQLAlchemy metadata and URL.
+
+This module imports model metadata and the environment-derived database URL so
+revision commands can compare or migrate the real schema; migration execution
+is an operator action and is not triggered by FastAPI startup.
+"""
+
 from logging.config import fileConfig
 from pathlib import Path
 import sys
@@ -33,6 +40,7 @@ target_metadata = Base.metadata
 
 
 def run_migrations_offline() -> None:
+    """Render migration SQL from configured metadata without opening a DB connection."""
     url = DATABASE_URL.render_as_string(hide_password=False)
 
     context.configure(
@@ -48,6 +56,7 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
+    """Connect with a null pool and apply revisions inside Alembic's transaction."""
     configuration = config.get_section(
         config.config_ini_section
     ) or {}

@@ -1,4 +1,7 @@
-"""fix mistakes for workspace model
+"""No-op revision retained in history for a workspace-model correction step.
+
+Both upgrade and downgrade intentionally do nothing; keeping this revision
+preserves the migration chain expected by later revisions and deployed databases.
 
 Revision ID: ec0bdc0ae515
 Revises: 1feea17c49ca

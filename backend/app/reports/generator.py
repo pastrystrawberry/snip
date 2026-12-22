@@ -1,3 +1,5 @@
+"""Build UTF-8 CSV bytes from a tenant's persisted URL click records."""
+
 import csv
 from io import StringIO
 
@@ -5,6 +7,7 @@ from app.models import URLClick, URL
 
 
 def generate_click_report(db, tenant_id: int) -> bytes:
+    """Serialize tenant-filtered click rows as UTF-8 CSV bytes for MinIO upload."""
     output = StringIO()
 
     writer = csv.writer(output)

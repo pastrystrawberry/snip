@@ -1,3 +1,5 @@
+"""Resolve public short codes, apply optional rate limits, publish clicks, and redirect."""
+
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -20,6 +22,7 @@ async def _record_redirect(
     request: Request,
     db: Session,
 ) -> RedirectResponse:
+    """Publish click telemetry before returning the destination redirect."""
 
     event = create_event(
         event_type="click.recorded",
@@ -46,12 +49,16 @@ async def redirect_url(
     request: Request,
     db: Session = Depends(get_db)
 ):
+    """Resolve a public short code and reject trashed, inactive, or expired links."""
     url = db.query(URL).filter(
         URL.uid == uid
     ).first()
 
     if not url:
         raise HTTPException(404, "Short URL not found")
+
+    if url.deleted_at is not None:
+        raise HTTPException(410, "This URL is in Trash")
 
     if not url.is_active:
         raise HTTPException(410, "This URL is inactive")

@@ -1,4 +1,6 @@
 
+"""Manage one robust RabbitMQ connection/channel per application process."""
+
 import os
 import asyncio
 from pathlib import Path
@@ -18,6 +20,12 @@ connection_lock = asyncio.Lock()
 
 
 async def get_channel():
+    """Reuse a robust RabbitMQ connection and publisher-confirm channel.
+
+    A lock prevents concurrent request/worker tasks from creating duplicate
+    process-wide connections during reconnect. Callers still handle publish or
+    consume failures at their feature boundary.
+    """
     global connection, channel
 
     async with connection_lock:
@@ -34,6 +42,7 @@ async def get_channel():
 
 
 async def close_connection():
+    """Close shared AMQP resources during worker or application shutdown."""
     global connection, channel
 
     if channel and not channel.is_closed:

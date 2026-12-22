@@ -1,4 +1,11 @@
 
+"""SQLAlchemy persistence model for tenant, workspace, URL, identity, and job data.
+
+Composite tenant foreign keys on memberships and URLs enforce ownership pairs in
+PostgreSQL as well as in route queries. Relationship cascades here apply to ORM
+operations; they should not be confused with database-level ON DELETE actions.
+"""
+
 from datetime import datetime
 import enum
 
@@ -29,6 +36,7 @@ from app.database import Base
 # ==========================================
 
 class UserRole(enum.Enum):
+    """Application role values used by route authorization checks."""
     admin = "admin"
     coordinator = "coordinator"
     member = "member"
@@ -40,6 +48,7 @@ class UserRole(enum.Enum):
 # ==========================================
 
 class Tenant(Base):
+    """Top-level company boundary owning users, workspaces, links, and audit data."""
     __tablename__ = "tenants"
 
     id: Mapped[int] = mapped_column(
@@ -101,6 +110,7 @@ class Tenant(Base):
 # ==========================================
 
 class User(Base):
+    """Tenant identity with local credentials, role, activity, and workspace relations."""
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(
@@ -207,6 +217,7 @@ class User(Base):
 # ==========================================
 
 class URL(Base):
+    """Short-link resource whose composite FKs bind creator and workspace to one tenant."""
     __tablename__ = "urls"
 
     id: Mapped[int] = mapped_column(
@@ -254,7 +265,16 @@ class URL(Base):
         default=True,
         nullable=False
     )
+    deleted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True
+    )
 
+    deletion_token: Mapped[str | None] = mapped_column(
+        String(36),
+        nullable=True,
+        unique=True
+    )
     expires_at: Mapped[datetime | None] = mapped_column(
         DateTime,
         nullable=True
@@ -331,6 +351,7 @@ class URL(Base):
 # ==========================================
 
 class URLClick(Base):
+    """Append-style redirect telemetry; unique event_id makes consumer replay idempotent."""
     __tablename__ = "url_clicks"
 
     id: Mapped[int] = mapped_column(
@@ -382,6 +403,7 @@ class URLClick(Base):
 # ==========================================
 
 class AuthSession(Base):
+    """Persist hashed refresh credentials and one-time OAuth handoffs with expiry/revocation."""
     __tablename__ = "auth_sessions"
 
     id: Mapped[int] = mapped_column(
@@ -427,6 +449,7 @@ class AuthSession(Base):
 # ==========================================
 
 class UserSecurity(Base):
+    """Reserved per-user security settings; current routes do not implement 2FA."""
     __tablename__ = "user_security"
 
     id: Mapped[int] = mapped_column(
@@ -475,6 +498,7 @@ class UserSecurity(Base):
 # ==========================================
 
 class AuditLog(Base):
+    """Tenant-associated action record with optional actor and event deduplication key."""
     __tablename__ = "audit_logs"
 
     id: Mapped[int] = mapped_column(
@@ -540,6 +564,7 @@ class AuditLog(Base):
     )
     
 class OAuthAccount(Base):
+    """Link a provider subject to one local user without treating provider roles as SNIP roles."""
     __tablename__ = "oauth_accounts"
 
     id: Mapped[int] = mapped_column(
@@ -584,6 +609,7 @@ class OAuthAccount(Base):
 
     user = relationship("User", back_populates="oauth_accounts")
 class Invitation(Base):
+    """Store a hashed, expiring invite token; acceptance is not currently routed."""
     __tablename__ = "invitations"
 
     id = mapped_column(BigInteger, primary_key=True)
@@ -607,6 +633,7 @@ class Invitation(Base):
         server_default=func.now()
     )
 class PasswordResetCode(Base):
+    """Store only reset-token digests plus expiry and one-time-use state."""
     __tablename__ = "password_reset_codes"
 
     id = Column(BigInteger, primary_key=True, index=True)
@@ -637,6 +664,7 @@ class PasswordResetCode(Base):
 # ==========================================
 
 class Workspace(Base):
+    """Tenant-owned container for workspace membership and URLs."""
     __tablename__ = "workspaces"
 
     id: Mapped[int] = mapped_column(
@@ -708,6 +736,7 @@ class Workspace(Base):
 # ==========================================
 
 class WorkspaceMember(Base):
+    """Many-to-many access edge whose composite FKs enforce tenant consistency."""
     __tablename__ = "workspace_members"
 
     id: Mapped[int] = mapped_column(
@@ -788,6 +817,7 @@ class WorkspaceMember(Base):
 # ==========================================
 
 class ReportStatus(enum.Enum):
+    """Persisted report worker lifecycle values."""
     queued = "queued"
     running = "running"
     ready = "ready"
@@ -795,6 +825,7 @@ class ReportStatus(enum.Enum):
 
 
 class Report(Base):
+    """Async report job state, requester/tenant scope, and private object location."""
     __tablename__ = "reports"
 
     id: Mapped[int] = mapped_column(
@@ -860,6 +891,7 @@ class Report(Base):
     nullable=False
     )
 class Notification(Base):
+    """Recipient-specific share notification keyed by publisher event ID."""
     __tablename__ = "notifications"
 
     id: Mapped[int] = mapped_column(

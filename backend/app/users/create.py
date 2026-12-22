@@ -1,4 +1,6 @@
 
+"""Admin-only API for tenant users and one-time temporary passwords."""
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
@@ -15,6 +17,7 @@ def create_user(
     db: Session = Depends(get_db),
     admin: User = Depends(require_admin)
 ):
+    """Admin-only API boundary for creating a tenant user and one-time password."""
     try:
         user, temp_password = register_users(
             data,
@@ -25,7 +28,9 @@ def create_user(
             "message": "User created successfully",
             "user_id": user.id,
             "email": user.email,
-            "temporary_password": temp_password
+            "temporary_password": temp_password,
+            "password_expires_at": user.password_expires_at,
+            "password_expiry_hours": data.password_expiry_hours,
         }
     except ValueError as e:
         raise HTTPException(

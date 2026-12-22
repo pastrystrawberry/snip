@@ -1,3 +1,10 @@
+"""Manual replay tool for republishing the AC16 click-event fixture.
+
+It connects to the configured RabbitMQ exchange and publishes every CSV event;
+run only against an isolated test broker/database because the click worker will
+write those events into PostgreSQL (unique event IDs make already-seen rows no-op).
+"""
+
 import asyncio
 import csv
 import json
@@ -8,6 +15,7 @@ from app.messaging.topology import CLICKS_EXCHANGE, CLICK_ROUTING_KEY
 
 
 async def main():
+    """Replay fixture rows as click events through the configured exchange."""
     channel = await get_channel()
     exchange = await channel.get_exchange(CLICKS_EXCHANGE)
 

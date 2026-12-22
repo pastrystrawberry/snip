@@ -1,3 +1,5 @@
+"""SQLAlchemy persistence record for email delivery state and retries."""
+
 from datetime import datetime
 
 from sqlalchemy import (
@@ -10,6 +12,8 @@ from app.database import Base
 
 
 class EmailJob(Base):
+    """Durable email delivery state keyed by the event ID consumed by workers."""
+
     __tablename__ = "email_jobs"
 
     id: Mapped[int] = mapped_column(

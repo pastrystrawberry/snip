@@ -1,4 +1,11 @@
 
+"""Issue and consume one-time password-reset secrets.
+
+Reset values are hashed before persistence and expire quickly; email delivery
+uses either the email worker (OTP) or a FastAPI background task (link), so the
+two supported methods have different reliability boundaries.
+"""
+
 import hashlib
 import os
 import secrets
@@ -28,12 +35,14 @@ router = APIRouter(prefix="/auth", tags=["Password Reset"])
 
 
 def generate_reset_code():
+    """Generate a six-digit OTP and its SHA-256 storage digest."""
     code = f"{secrets.randbelow(1000000):06d}"
     code_hash = hashlib.sha256(code.encode()).hexdigest()
     return code, code_hash
 
 
 def generate_reset_link_token():
+    """Generate a high-entropy URL token and its SHA-256 storage digest."""
     token = secrets.token_urlsafe(32)
     token_hash = hashlib.sha256(token.encode()).hexdigest()
     return token, token_hash
@@ -45,6 +54,12 @@ async def forgot_password(
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db)
 ):
+    """Issue a generic-response reset flow without disclosing account existence.
+
+    Previous unused hashes are invalidated; the new OTP or link token is stored
+    only as a digest and expires after ten minutes. OTP delivery uses RabbitMQ,
+    while link delivery is attached to FastAPI's in-process background task.
+    """
     user = db.query(User).filter(
         func.lower(User.email) == str(data.email).strip().lower()
     ).first()
@@ -135,6 +150,7 @@ def reset_password(
     data: ResetPasswordRequest,
     db: Session = Depends(get_db)
 ):
+    """Consume one unexpired reset hash under a row lock and revoke old sessions."""
     code_hash = hashlib.sha256(
         data.reset_token.encode()
     ).hexdigest()

@@ -1,3 +1,10 @@
+"""Unit tests for Redis rate-limit decisions using a fake Redis eval method.
+
+The tests cover disabled limits, request key/config construction, allowed and
+rejected redirects, Retry-After calculation, and fail-closed Redis errors without
+requiring a live Redis service.
+"""
+
 from types import SimpleNamespace
 
 import pytest
@@ -8,6 +15,7 @@ from app.rate_limiter import rate_limiter
 
 
 def _request(client_host="127.0.0.1"):
+    """Build a minimal Starlette request scope with a configurable client IP."""
     scope = {
         "type": "http",
         "method": "GET",
@@ -20,7 +28,9 @@ def _request(client_host="127.0.0.1"):
 
 
 def test_disabled_rate_limit_does_not_call_redis(monkeypatch):
+    """A disabled URL bypasses Redis entirely."""
     def fail_if_called(*args, **kwargs):
+        """Fail the test if a disabled limit unexpectedly calls Redis."""
         pytest.fail("Redis should not be called for a disabled rate limit")
 
     monkeypatch.setattr(rate_limiter.redis_client, "eval", fail_if_called)
@@ -32,9 +42,11 @@ def test_disabled_rate_limit_does_not_call_redis(monkeypatch):
 
 
 def test_allowed_request_uses_url_limits_and_client_ip(monkeypatch):
+    """An enabled URL sends its configured window, quota, code, and IP to Redis."""
     calls = []
 
     def allow(*args):
+        """Capture the Redis invocation while simulating an allowed request."""
         calls.append(args)
         return [1, 1, 0]
 
@@ -58,6 +70,7 @@ def test_allowed_request_uses_url_limits_and_client_ip(monkeypatch):
 
 
 def test_decorator_checks_limit_before_running_redirect(monkeypatch):
+    """The decorator runs the limit check before invoking the wrapped handler."""
     calls = []
     monkeypatch.setattr(
         rate_limiter.redis_client,
@@ -67,6 +80,7 @@ def test_decorator_checks_limit_before_running_redirect(monkeypatch):
 
     @rate_limiter.rate_limit()
     def redirect(url, request, db):
+        """Record that the wrapped handler executes after the rate check."""
         calls.append("redirected")
         return "redirect response"
 
@@ -86,6 +100,7 @@ def test_decorator_checks_limit_before_running_redirect(monkeypatch):
 
 
 def test_exceeded_limit_returns_retry_after(monkeypatch):
+    """A denied Redis result becomes HTTP 429 with a rounded Retry-After value."""
     monkeypatch.setattr(
         rate_limiter.redis_client,
         "eval",
@@ -110,7 +125,9 @@ def test_exceeded_limit_returns_retry_after(monkeypatch):
 
 
 def test_redis_failure_fails_closed(monkeypatch):
+    """Redis errors block rate-limited redirects with HTTP 503 rather than bypassing."""
     def fail(*args):
+        """Simulate a Redis connectivity failure for fail-closed behavior."""
         raise rate_limiter.redis.exceptions.ConnectionError("unavailable")
 
     monkeypatch.setattr(rate_limiter.redis_client, "eval", fail)

@@ -1,11 +1,21 @@
+"""SMTP transport and password-reset email helpers.
+
+Environment validation and transport exceptions are centralized here so routes
+and workers share the same delivery behavior; callers decide whether a failure
+is retried, surfaced, or run as a background task.
+"""
+
 import os
 import smtplib
 import ssl
 from email.message import EmailMessage
 from pathlib import Path
 class EmailDeliveryError(Exception):
+    """Signal validated SMTP setup or transport failure to API/worker callers."""
+
     pass
 def _get_setting(name: str, default: str | None = None) -> str | None:
+    """Read an SMTP setting from environment first, then backend .env fallback."""
     value = os.environ.get(name)
     if value is not None:
         return value
@@ -23,6 +33,12 @@ def _get_setting(name: str, default: str | None = None) -> str | None:
 
 
 def _send_email(recipient: str, subject: str, body: str) -> None:
+    """Send one SMTP message using validated settings and TLS where configured.
+
+    Configuration is loaded from process environment or backend .env. Transport
+    errors are wrapped as EmailDeliveryError so workers can persist and retry a
+    failed delivery rather than treating it as success.
+    """
     host = _get_setting("SMTP_HOST")
     sender = _get_setting("SMTP_FROM")
     if not host or not sender:
@@ -68,6 +84,7 @@ def _send_email(recipient: str, subject: str, body: str) -> None:
 
 
 def send_password_reset_code(recipient: str, code: str) -> None:
+    """Format the short-lived OTP message and send it through shared SMTP logic."""
     _send_email(
         recipient,
         "Password reset code",
@@ -77,6 +94,7 @@ def send_password_reset_code(recipient: str, code: str) -> None:
 
 
 def send_password_reset_link(recipient: str, reset_link: str) -> None:
+    """Format a one-time reset-link message and send through shared SMTP logic."""
     _send_email(
         recipient,
         "Reset your Snip password",

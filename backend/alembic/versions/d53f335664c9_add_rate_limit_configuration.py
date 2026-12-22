@@ -1,4 +1,8 @@
-"""Add per-short-link rate-limit configuration."""
+"""Add per-short-link rate-limit configuration with safe disabled defaults.
+
+Existing rows receive disabled limits, ten requests, and a sixty-second window;
+the redirect path consults Redis only when the new enable flag is true.
+"""
 
 from typing import Sequence, Union
 
@@ -13,6 +17,8 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
+    """Add disabled-by-default request limits with defaults for existing links."""
+    # Server defaults let existing URL rows satisfy the new NOT NULL columns.
     op.add_column(
         "urls",
         sa.Column(
@@ -43,6 +49,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Remove all per-link rate-limit configuration columns."""
     op.drop_column("urls", "rate_limit_window")
     op.drop_column("urls", "max_requests")
     op.drop_column("urls", "rate_limit_en")

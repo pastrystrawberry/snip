@@ -1,3 +1,10 @@
+"""Consume URL-share events and persist recipient notifications and audit rows.
+
+RabbitMQ redelivery is handled through event-ID uniqueness in PostgreSQL. Email
+delivery is a separate side effect after commit and therefore has different
+retry semantics from the notification/audit inserts.
+"""
+
 import asyncio
 import json
 import logging
@@ -18,6 +25,13 @@ logger = logging.getLogger(__name__)
 
 
 async def process_message(message):
+    """Insert a share notification and audit event once, then email its recipient.
+
+    The event ID unique constraints make repeated deliveries safe for database
+    writes. SMTP is sent after the transaction commits; on a redelivery the
+    duplicate path skips the email send, so SMTP failure is not independently
+    retried after notification persistence.
+    """
     event = json.loads(message.body.decode("utf-8"))
     payload = event["payload"]
 
@@ -90,6 +104,7 @@ async def process_message(message):
 
 
 async def start_worker():
+    """Declare notification topology and consume messages with bounded prefetch."""
     channel = await get_channel()
     await channel.set_qos(prefetch_count=10)
 
@@ -105,6 +120,7 @@ async def start_worker():
 
 
 async def main():
+    """Run the consumer and close the shared AMQP connection on shutdown."""
     try:
         await start_worker()
     finally:

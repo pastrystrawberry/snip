@@ -1,4 +1,6 @@
 
+"""Read workspace-visible URLs and generate authenticated QR-code SVGs."""
+
 import os
 import logging
 from io import BytesIO
@@ -30,6 +32,7 @@ def get_url_qr(
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user)
 ):
+    """Generate an authenticated SVG QR code and store a private MinIO copy."""
     url = db.query(URL).filter(
         URL.uid == uid,
         URL.tenant_id == current_user.tenant_id
@@ -93,6 +96,7 @@ def get_urls(
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user)
 ):
+    """Return a bounded page of URLs visible through the caller's workspace edges."""
     if page < 1 or limit < 1 or limit > 100:
         raise HTTPException(400, "Invalid pagination")
 
@@ -147,6 +151,7 @@ def get_url(
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user)
 ):
+    """Fetch one URL only when it belongs to the caller's tenant and workspace access."""
     url = db.query(URL).filter(
         URL.uid == uid,
         URL.tenant_id == current_user.tenant_id

@@ -1,3 +1,10 @@
+"""Legacy invitation-specific AMQP publisher helper.
+
+The current invitation route publishes through `messaging.publisher` using the
+main email routing key instead; this module's invitation routing key is not the
+active path unless another caller explicitly imports it.
+"""
+
 import json
 import aio_pika
 
@@ -9,6 +16,7 @@ EMAIL_ROUTING_KEY = "email.invitation"
 
 
 async def publish_invitation_email(payload: dict):
+    """Publish an invitation payload on the legacy invitation-specific routing key."""
     channel = await get_channel()
 
     exchange = await channel.declare_exchange(

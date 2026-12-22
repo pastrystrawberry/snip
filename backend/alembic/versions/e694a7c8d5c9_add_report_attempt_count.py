@@ -1,4 +1,7 @@
-"""add report attempt count
+"""Track report-worker claims/retries in the reports table.
+
+The non-null zero default allows current report rows to remain valid while the
+worker increments the count during atomic queued-to-running claims.
 
 Revision ID: e694a7c8d5c9
 Revises: f51c6e45902a
@@ -19,6 +22,7 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
+    """Add a non-null zero-based counter to track report worker attempts."""
     op.add_column(
         "reports",
         sa.Column(
@@ -31,4 +35,5 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Remove the report attempt counter."""
     op.drop_column("reports", "attempt_count")

@@ -1,3 +1,10 @@
+"""Google OAuth callback and short-lived browser-to-SNIP session handoff.
+
+Authlib performs the provider redirect and authorization-code exchange. This
+module maps the returned Google subject to a local OAuthAccount, then issues
+SNIP-owned tokens; Google identity does not supply SNIP tenant or role grants.
+"""
+
 import os
 import hashlib
 import secrets
@@ -21,10 +28,12 @@ router = APIRouter(
 
 
 def _frontend_url():
+    """Return the configured SPA origin used for OAuth callback redirects."""
     return os.getenv("FRONTEND_URL", "http://localhost:5173").rstrip("/")
 
 
 def _google_redirect_uri():
+    """Resolve the exact callback URI registered with the Google OAuth client."""
     return os.getenv(
         "GOOGLE_REDIRECT_URI",
         f"{_frontend_url()}/api/auth/google/callback"
@@ -32,6 +41,11 @@ def _google_redirect_uri():
 
 
 def _create_google_handoff(user: User, request: Request, db: Session):
+    """Store a hashed five-minute exchange code and place the raw code in session.
+
+    This keeps SNIP refresh/access tokens out of the browser redirect URL; the
+    SPA must exchange the session-held code once at the backend.
+    """
     handoff_code = secrets.token_urlsafe(32)
     db.add(AuthSession(
         user_id=user.id,
@@ -44,6 +58,7 @@ def _create_google_handoff(user: User, request: Request, db: Session):
 
 @router.get("/status")
 def google_status():
+    """Expose OAuth configuration readiness and the redirect URI to the SPA."""
     return {
         "enabled": bool(
             os.getenv("GOOGLE_CLIENT_ID") and os.getenv("GOOGLE_CLIENT_SECRET")
@@ -54,6 +69,7 @@ def google_status():
 
 @router.get("/login")
 async def google_login(request: Request):
+    """Begin Authlib's authorization-code flow and redirect the browser to Google."""
     if not (os.getenv("GOOGLE_CLIENT_ID") and os.getenv("GOOGLE_CLIENT_SECRET")):
         raise HTTPException(
             status_code=503,
@@ -69,6 +85,12 @@ async def google_callback(
     request: Request,
     db: Session = Depends(get_db)
 ):
+    """Exchange Google's callback, resolve or stage identity, and redirect to UI.
+
+    Existing provider subjects are checked against active SNIP user/tenant rows.
+    New subjects are held in the signed server-side session until the user
+    submits company details; an existing email is not silently linked.
+    """
     try:
         token = await oauth.google.authorize_access_token(request)
         user_info = token.get("userinfo")
@@ -143,6 +165,7 @@ async def google_callback(
 
 @router.post("/session")
 def consume_google_session(request: Request, db: Session = Depends(get_db)):
+    """Consume the one-time handoff and exchange it for SNIP access/refresh tokens."""
     handoff_code = request.session.pop("google_handoff", None)
     if not handoff_code:
         raise HTTPException(
@@ -185,6 +208,7 @@ def consume_google_session(request: Request, db: Session = Depends(get_db)):
 
 @router.get("/registration-session")
 def google_registration_session(request: Request):
+    """Return staged identity details without exposing the provider subject."""
     google_data = request.session.get("google_registration")
     if not google_data:
         raise HTTPException(
@@ -203,6 +227,7 @@ def complete_google_registration(
     request: Request,
     db: Session = Depends(get_db)
 ):
+    """Create a tenant, admin, and provider-subject link from staged Google data."""
     #retrive google sessiosn
     google_data = request.session.get("google_registration")
 

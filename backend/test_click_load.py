@@ -1,3 +1,9 @@
+"""Manual click-publisher load probe that emits 500 synthetic broker events.
+
+This is not a unit test: it requires RabbitMQ and a consumer, and its hard-coded
+URL ID must belong to a disposable test database to avoid polluting analytics.
+"""
+
 import asyncio
 import json
 from datetime import datetime, timezone
@@ -10,6 +16,7 @@ from app.messaging.topology import CLICKS_EXCHANGE, CLICK_ROUTING_KEY
 
 
 async def main():
+    """Publish 500 synthetic click events to exercise a test consumer's throughput."""
     channel = await get_channel()
     exchange = await channel.get_exchange(CLICKS_EXCHANGE)
 

@@ -1,3 +1,5 @@
+"""Create a tenant-owned workspace and its creator's initial membership."""
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -22,6 +24,7 @@ def create_workspace(
     current_user=Depends(require_workspace_creator),
     db: Session = Depends(get_db)
 ):
+    """Create a tenant-owned workspace and make its creator the first member."""
     workspace = Workspace(
         tenant_id=current_user.tenant_id,
         name=data.name,

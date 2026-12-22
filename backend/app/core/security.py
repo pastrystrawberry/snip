@@ -1,4 +1,10 @@
 
+"""Password hashing and SNIP access-JWT signing primitives.
+
+Routes and auth services use these helpers rather than handling crypto inline;
+the signing key is mandatory at import time and must remain server-side.
+"""
+
 import os
 from datetime import datetime, timedelta, timezone
 
@@ -18,6 +24,7 @@ if not SECRET_KEY:
 #hashshing
 
 def hash_password(password: str) -> str:
+    """Hash a password with a fresh bcrypt salt; never store the raw secret."""
     salt = bcrypt.gensalt()
     hashed = bcrypt.hashpw(
         password.encode("utf-8"),
@@ -31,7 +38,7 @@ def verify_password(
     plain_password: str,
     hashed_password: str
 ) -> bool:
-
+    """Compare a submitted password with its bcrypt hash without re-hashing it."""
     return bcrypt.checkpw(
         plain_password.encode("utf-8"),
         hashed_password.encode("utf-8")
@@ -40,6 +47,12 @@ def verify_password(
 
 #to create access token
 def create_access_token(user) -> str:
+    """Issue a short-lived SNIP JWT carrying subject, tenant, role, and expiry.
+
+    The token is signed with the configured server key and algorithm. Route
+    dependencies still resolve the account from the database, so claims do not
+    by themselves grant access to disabled or cross-tenant records.
+    """
 
     expire = datetime.now(timezone.utc) + timedelta(
         minutes=ACCESS_TOKEN_EXPIRE_MINUTES

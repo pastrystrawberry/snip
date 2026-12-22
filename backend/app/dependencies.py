@@ -1,4 +1,10 @@
 
+"""Authentication and workspace-level dependencies shared by API routers.
+
+The bearer token identifies a candidate user; this module reloads user/tenant
+state so revocation by deactivation takes effect without waiting for JWT expiry.
+"""
+
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
@@ -16,6 +22,13 @@ def get_current_user(
     token: str = Depends(oauth2_scheme),
     db: Session = Depends(get_db)
 ):
+    """Authenticate a bearer JWT and re-check its user and tenant in PostgreSQL.
+
+    The JWT supplies candidate subject and tenant claims, but the database is
+    authoritative for active status. Scoping the lookup by both IDs and
+    rejecting disabled accounts centralizes the security check for protected
+    routes; malformed, expired, missing, or mismatched identities fail closed.
+    """
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Invalid authentication credentials",
@@ -70,6 +83,7 @@ def get_current_user(
 def require_workspace_creator(
     current_user: User = Depends(get_current_user)
 ):
+    """Allow workspace-management operations to admins and coordinators only."""
     if current_user.role not in [
         UserRole.admin,
         UserRole.coordinator

@@ -1,4 +1,7 @@
-"""add reports table
+"""Add asynchronous report job metadata and tenant/requester constraints.
+
+Rows track queue state, MinIO object location, expiry and errors; the API stores
+the job before publishing its ID to the report worker.
 
 Revision ID: f51c6e45902a
 Revises: 4c3d16876bdf
@@ -18,6 +21,7 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
+    """Create report lifecycle storage with tenant/requester relationships and index."""
     op.create_table(
         'reports',
         sa.Column('id', sa.BigInteger(), autoincrement=True, nullable=False),
@@ -67,6 +71,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Drop report index and table."""
     op.drop_index(
         op.f('ix_reports_tenant_id'),
         table_name='reports'

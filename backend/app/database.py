@@ -1,3 +1,5 @@
+"""Construct the PostgreSQL engine and per-request SQLAlchemy sessions."""
+
 from sqlalchemy import create_engine
 from sqlalchemy.engine import URL
 from sqlalchemy.orm import sessionmaker, declarative_base
@@ -30,6 +32,12 @@ SessionLocal = sessionmaker(
 Base = declarative_base()
 
 def get_db():
+    """Yield one SQLAlchemy session per request and always close its connection.
+
+    Routes explicitly commit or roll back their mutations; the dependency only
+    owns session lifetime, so a failed handler cannot leave a session checked
+    out of the pool.
+    """
     db = SessionLocal()
     try:
         yield db

@@ -1,3 +1,10 @@
+"""Coordinate auth persistence and security helpers for the auth routers.
+
+The service owns tenant/user creation, credential checks, and refresh-session
+rows; route modules translate expected service errors into HTTP responses.
+Transactions are explicitly committed or rolled back here where appropriate.
+"""
+
 import hashlib
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -15,6 +22,12 @@ from app.core.security import (
 
 
 def register_admin(data, db: Session):
+    """Create the initial tenant and its administrator in one transaction.
+
+    The domain and globally searched email are checked before rows are flushed;
+    any exception rolls the session back so a partial tenant registration is
+    not intentionally retained.
+    """
     try:
         email = data.email.strip().lower()
         email_domain = email.rsplit("@", 1)[-1]
@@ -54,6 +67,12 @@ def register_admin(data, db: Session):
 
 
 def register_users(data, db: Session, admin: User):
+    """Create a tenant member with a generated, expiring first-login password.
+
+    The caller must already be an admin. This service checks the admin's active
+    tenant and email domain, rejects a second admin, hashes the temporary secret,
+    and commits the user before returning the secret once to the API handler.
+    """
     try:
         email = data.email.strip().lower()
         existing_user = db.query(User).filter(
@@ -89,7 +108,7 @@ def register_users(data, db: Session, admin: User):
             is_active=True,
             must_change_password=True,
             password_expires_at=(
-                datetime.utcnow() + timedelta(hours=24)
+                datetime.utcnow() + timedelta(hours=data.password_expiry_hours)
             )
         )
 
@@ -102,6 +121,7 @@ def register_users(data, db: Session, admin: User):
         raise
 from app.core.security import verify_password
 def login_users(data, db: Session):
+    """Validate credentials and current account/tenant state before session issue."""
     email = data.email.strip().lower()
     user = db.query(User).filter(
         func.lower(User.email) == email
@@ -112,6 +132,12 @@ def login_users(data, db: Session):
         raise ValueError("Invalid email or password")
     if not user.is_active:
         raise ValueError("User account is inactive")
+    if user.must_change_password and user.password_expires_at:
+        password_expiry = user.password_expires_at
+        if password_expiry.tzinfo is not None:
+            password_expiry = password_expiry.replace(tzinfo=None)
+        if password_expiry <= datetime.utcnow():
+            raise ValueError("Temporary password has expired")
     tenant = db.query(Tenant).filter(
         Tenant.id == user.tenant_id
     ).first()
@@ -125,6 +151,7 @@ def revoke_refresh_token(
     user_id: int,
     db: Session
 ):
+    """Revoke only the active refresh session matching this user and token hash."""
     token_hash = hashlib.sha256(
         refresh_token.encode("utf-8")
     ).hexdigest()
@@ -143,6 +170,12 @@ def revoke_refresh_token(
 
     return True
 def create_user_session(user: User, db: Session):
+    """Persist a hash of a random refresh token and return the raw token once.
+
+    The access JWT is minted only after the session row is flushed. A database
+    failure rolls back the session rather than returning an unpersisted refresh
+    credential to the client.
+    """
     refresh_token = secrets.token_urlsafe(64)
     now = datetime.now(timezone.utc)
     session = AuthSession(

@@ -1,3 +1,5 @@
+"""Consume email jobs, update delivery state, and schedule timed retries or DLQ."""
+
 import asyncio
 import json
 import logging
@@ -31,6 +33,12 @@ RETRY_KEYS = {
 
 
 async def process_email(message: aio_pika.IncomingMessage):
+    """Claim an email job, deliver it, and schedule staged retries on failure.
+
+    The database status row is the worker's durable progress record. Retry
+    queues provide 10-second, 1-minute, and 10-minute delays; after those
+    retries the job is marked failed and the event is sent to the email DLQ.
+    """
     async with message.process(requeue=False):
         event = json.loads(message.body.decode("utf-8"))
         event_id = event["event_id"]
@@ -121,6 +129,7 @@ async def process_email(message: aio_pika.IncomingMessage):
 
 
 async def main():
+    """Declare the email queues, set single-message prefetch, and consume jobs."""
     channel = await get_channel()
     _, queue, _, _ = await declare_email_topology(channel)
     await channel.set_qos(prefetch_count=1)

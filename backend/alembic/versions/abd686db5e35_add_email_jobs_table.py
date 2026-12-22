@@ -1,4 +1,7 @@
-"""add email jobs table
+"""Add durable email-job state keyed by the RabbitMQ event ID.
+
+Workers can record attempts, sent status, and last failure independently from
+the API process that enqueues the message.
 
 Revision ID: abd686db5e35
 Revises: 1d5f34642df2
@@ -18,6 +21,7 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
+    """Create durable email job status rows and enforce one row per event ID."""
     op.create_table(
         "email_jobs",
         sa.Column("id", sa.BigInteger(), autoincrement=True, nullable=False),
@@ -46,4 +50,5 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Remove the email job table."""
     op.drop_table("email_jobs")

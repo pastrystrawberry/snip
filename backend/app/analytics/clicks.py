@@ -1,3 +1,5 @@
+"""Tenant- and membership-scoped click analytics endpoint for short links."""
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
@@ -16,6 +18,7 @@ def get_url_analytics(
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user)
 ):
+    """Read click details only after tenant ownership and workspace membership checks."""
     url = db.query(URL).filter(
         URL.id == url_id,
         URL.tenant_id == current_user.tenant_id

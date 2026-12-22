@@ -1,3 +1,5 @@
+"""Update workspace metadata for an authorized same-tenant admin/coordinator."""
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -16,6 +18,7 @@ def update_workspace(
     current_user: User = Depends(require_workspace_creator),
     db: Session = Depends(get_db)
 ):
+    """Update workspace metadata only after creator-role and tenant-scoped lookup."""
     workspace = db.query(Workspace).filter(
         Workspace.id == workspace_id,
         Workspace.tenant_id == current_user.tenant_id

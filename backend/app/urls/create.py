@@ -1,4 +1,6 @@
 
+"""Validate workspace access and create random or custom short-link codes."""
+
 import secrets
 import string
 
@@ -15,6 +17,7 @@ router = APIRouter()
 
 
 def generate_uid(length=7):
+    """Generate a cryptographically random candidate short code."""
     characters = string.ascii_letters + string.digits
     return ''.join(
         secrets.choice(characters)
@@ -28,6 +31,7 @@ def create_url(
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user)
 ):
+    """Create a short link only for a workspace in the user's tenant and membership."""
     # Check workspace belongs to the user's tenant
     workspace = db.query(Workspace).filter(
         Workspace.id == data.workspace_id,

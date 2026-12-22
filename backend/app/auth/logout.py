@@ -1,3 +1,5 @@
+"""Revoke the authenticated user's refresh session during logout."""
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from app.database import get_db
@@ -12,6 +14,7 @@ def logout(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    """Revoke the caller's supplied refresh session after bearer authentication."""
 
     revoked = revoke_refresh_token(
         data.refresh_token,
