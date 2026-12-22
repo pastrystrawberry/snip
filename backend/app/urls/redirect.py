@@ -1,4 +1,3 @@
-
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -6,14 +5,43 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import URL, URLClick
+from app.models import URL
+from app.rate_limiter.rate_limiter import rate_limit
+from app.messaging.events import create_event
+from app.messaging.publisher import publish_event
 
 
 router = APIRouter()
 
 
+@rate_limit()
+async def _record_redirect(
+    url: URL,
+    request: Request,
+    db: Session,
+) -> RedirectResponse:
+
+    event = create_event(
+        event_type="click.recorded",
+        company_id=str(url.tenant_id),
+        payload={
+            "url_id": url.id,
+            "referrer": request.headers.get("referer"),
+            "user_agent": request.headers.get("user-agent"),
+            "country_code": None,
+        }
+    )
+
+    await publish_event(event)
+
+    return RedirectResponse(
+        url=url.original_url,
+        status_code=302
+    )
+
+
 @router.get("/{uid}")
-def redirect_url(
+async def redirect_url(
     uid: str,
     request: Request,
     db: Session = Depends(get_db)
@@ -31,20 +59,8 @@ def redirect_url(
     if url.expires_at and url.expires_at <= datetime.utcnow():
         raise HTTPException(410, "This URL has expired")
 
-    url.clicks_count += 1
-
-    # Record click
-    click = URLClick(
-        url_id=url.id,
-        referrer=request.headers.get("referer"),
-        user_agent=request.headers.get("user-agent"),
-        country_code=None
-    )
-
-    db.add(click)
-    db.commit()
-
-    return RedirectResponse(
-        url=url.original_url,
-        status_code=302
+    return await _record_redirect(
+        url=url,
+        request=request,
+        db=db
     )

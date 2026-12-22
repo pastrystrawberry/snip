@@ -8,7 +8,12 @@ from starlette.middleware.sessions import SessionMiddleware
 from fastapi import Depends
 from app.dependencies import get_current_user
 from app.models import User
-
+import asyncio
+from contextlib import asynccontextmanager
+from app.reports.routes import router as reports_router
+from app.urls.share import router as share_router
+from app.messaging.publisher import flush_local_buffer
+from app.messaging.connection import close_connection
 # Load environment variables before accessing them
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
@@ -29,17 +34,37 @@ from app.analytics.clicks import router as analytics_router
 from app.tenants.get import router as tenant_get_router
 from app.tenants.delete import router as tenant_delete_router
 from app.core.storage import create_bucket
+from app.invitations.routes import router as invitation_router
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    create_bucket()
+
+    buffer_task = asyncio.create_task(flush_local_buffer())
+
+    try:
+        yield
+    finally:
+        buffer_task.cancel()
+
+        try:
+            await buffer_task
+        except asyncio.CancelledError:
+            pass
+
+        await close_connection()
+
+
 app = FastAPI(
     title="SNIP API",
     description="Multi-tenant SaaS URL Shortener API",
-    version="1.0.0"
+    version="1.0.0",
+    lifespan=lifespan
 )
 from app.auth.google import router as google_router
 
 app.include_router(google_router)
-@app.on_event("startup")
-def startup_event():
-    create_bucket()
 # Required for Authlib OAuth state management
 session_secret = os.getenv("SESSION_SECRET_KEY")
 
@@ -53,7 +78,16 @@ app.add_middleware(
     same_site="lax",
     https_only=os.getenv("ENVIRONMENT") == "production"
 )
-
+app.include_router(
+    reports_router,
+    prefix="/reports",
+    tags=["Reports"]
+)
+app.include_router(
+    invitation_router,
+    prefix="/invitations",
+    tags=["Invitations"]
+)
 # Authentication routes
 app.include_router(
     signup_router,
@@ -69,6 +103,12 @@ app.include_router(workspace_members_router, tags=["Workspaces"])
 app.include_router(workspace_update_router, tags=["Workspaces"])
 app.include_router(workspace_get_router, tags=["Workspaces"])
 app.include_router(workspace_delete_router, tags=["Workspaces"])
+
+app.include_router(
+    share_router,
+    prefix="/urls",
+    tags=["URL Sharing"]
+)
 
 app.include_router(
     user_create_router,

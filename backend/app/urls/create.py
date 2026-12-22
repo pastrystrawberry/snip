@@ -80,7 +80,10 @@ def create_url(
         is_custom_alias=is_custom,
         clicks_count=0,
         is_active=True,
-        expires_at=data.expires_at
+        expires_at=data.expires_at,
+        rate_limit_en=data.rate_limit_enabled,
+        max_requests=data.max_requests,
+        rate_limit_window=data.rate_limit_window
     )
 
     db.add(new_url)

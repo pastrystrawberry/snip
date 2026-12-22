@@ -50,7 +50,10 @@ def update_url(
         update_data["original_url"] = str(update_data["original_url"])
 
     for key, value in update_data.items():
-        setattr(url, key, value)
+        if key == "rate_limit_enabled":
+            url.rate_limit_en = value
+        else:
+            setattr(url, key, value)
 
     db.commit()
     db.refresh(url)

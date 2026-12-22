@@ -7,6 +7,7 @@ from sqlalchemy import (
     String,
     Text,
     Boolean,
+    Integer,
     DateTime,
     TIMESTAMP,
     Enum,
@@ -270,8 +271,23 @@ class URL(Base):
         onupdate=func.now()
     )
     workspace_id: Mapped[int] = mapped_column(
-    BigInteger,
-    nullable=False
+        BigInteger,
+        nullable=False
+    )
+    rate_limit_en: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        nullable=False
+    )
+    max_requests: Mapped[int] = mapped_column(
+        Integer,
+        default=10,
+        nullable=False
+    )
+    rate_limit_window: Mapped[int] = mapped_column(
+        Integer,
+        default=60,
+        nullable=False
     )
 
     __table_args__ = (
@@ -322,6 +338,11 @@ class URLClick(Base):
         primary_key=True,
         autoincrement=True
     )
+    event_id: Mapped[str | None] = mapped_column(
+        String(26),
+        unique=True,
+        nullable=True
+    )
 
     url_id: Mapped[int] = mapped_column(
         BigInteger,
@@ -348,6 +369,7 @@ class URLClick(Base):
         CHAR(2),
         nullable=True
     )
+    
 
     url = relationship(
         "URL",
@@ -466,7 +488,11 @@ class AuditLog(Base):
         ForeignKey("tenants.id"),
         nullable=False
     )
-
+    event_id: Mapped[str | None] = mapped_column(
+    String(26),
+    unique=True,
+    nullable=True
+    )
     actor_user_id: Mapped[int | None] = mapped_column(
         BigInteger,
         ForeignKey("users.id"),
@@ -512,7 +538,7 @@ class AuditLog(Base):
         "User",
         foreign_keys=[actor_user_id]
     )
-
+    
 class OAuthAccount(Base):
     __tablename__ = "oauth_accounts"
 
@@ -756,4 +782,135 @@ class WorkspaceMember(Base):
         "User",
         back_populates="workspace_members",
         foreign_keys=[user_id, tenant_id]
+    )
+# ==========================================
+# REPORT MODEL
+# ==========================================
+
+class ReportStatus(enum.Enum):
+    queued = "queued"
+    running = "running"
+    ready = "ready"
+    failed = "failed"
+
+
+class Report(Base):
+    __tablename__ = "reports"
+
+    id: Mapped[int] = mapped_column(
+        BigInteger,
+        primary_key=True,
+        autoincrement=True
+    )
+
+    tenant_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("tenants.id"),
+        nullable=False,
+        index=True
+    )
+
+    requested_by: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("users.id"),
+        nullable=False
+    )
+
+    status: Mapped[ReportStatus] = mapped_column(
+        Enum(ReportStatus),
+        default=ReportStatus.queued,
+        nullable=False
+    )
+
+    file_path: Mapped[str | None] = mapped_column(
+        String(500),
+        nullable=True
+    )
+
+    download_token_hash: Mapped[str | None] = mapped_column(
+        CHAR(64),
+        unique=True,
+        nullable=True
+    )
+
+    expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True
+    )
+
+    error_message: Mapped[str | None] = mapped_column(
+        Text,
+        nullable=True
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True),
+        server_default=func.now(),
+        nullable=False
+    )
+
+    completed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True
+    )
+    attempt_count: Mapped[int] = mapped_column(
+    Integer,
+    default=0,
+    server_default="0",
+    nullable=False
+    )
+class Notification(Base):
+    __tablename__ = "notifications"
+
+    id: Mapped[int] = mapped_column(
+        BigInteger,
+        primary_key=True,
+        autoincrement=True
+    )
+
+    event_id: Mapped[str] = mapped_column(
+        String(26),
+        unique=True,
+        nullable=False
+    )
+
+    tenant_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("tenants.id"),
+        nullable=False
+    )
+
+    recipient_user_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("users.id"),
+        nullable=False
+    )
+
+    actor_user_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("users.id"),
+        nullable=False
+    )
+
+    url_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("urls.id"),
+        nullable=False
+    )
+
+    message: Mapped[str] = mapped_column(
+        Text,
+        nullable=False
+    )
+
+    is_read: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        nullable=False
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP,
+        server_default=func.now(),
+        nullable=False
     )

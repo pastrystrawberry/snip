@@ -15,6 +15,9 @@ class URLCreate(BaseModel):
         pattern=r"^[a-zA-Z0-9_-]+$"
     )
     expires_at: datetime | None = None
+    rate_limit_enabled: bool = False
+    max_requests: int = Field(default=10, gt=0, le=10000)
+    rate_limit_window: int = Field(default=60, gt=0, le=86400)
 
 
 # Update URL
@@ -22,6 +25,9 @@ class URLUpdate(BaseModel):
     original_url: HttpUrl | None = None
     is_active: bool | None = None
     expires_at: datetime | None = None
+    rate_limit_enabled: bool = False
+    max_requests: int = Field(default=10, gt=0, le=10000)
+    rate_limit_window: int = Field(default=60, gt=0, le=86400)
 
 
 # URL status update
@@ -41,6 +47,9 @@ class URLResponse(BaseModel):
     clicks_count: int
     is_active: bool
     expires_at: datetime | None
+    rate_limit_enabled: bool = Field(validation_alias="rate_limit_en")
+    max_requests: int
+    rate_limit_window: int
     created_at: datetime
     updated_at: datetime
 
@@ -90,3 +99,27 @@ class URLAnalyticsResponse(BaseModel):
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+from enum import Enum
+
+
+class ReportStatusEnum(str, Enum):
+    queued = "queued"
+    running = "running"
+    ready = "ready"
+    failed = "failed"
+
+
+class ReportResponse(BaseModel):
+    id: int
+    status: ReportStatusEnum
+    created_at: datetime
+    completed_at: datetime | None
+    expires_at: datetime | None
+    error_message: str | None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ReportDownloadResponse(BaseModel):
+    download_url: str
+    expires_at: datetime

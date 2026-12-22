@@ -16,8 +16,12 @@ from app.auth.authschema import (
     ForgotPasswordRequest,
     ResetPasswordRequest
 )
-from app.core.email import send_password_reset_code, send_password_reset_link
+from app.core.email import send_password_reset_link
 from app.core.security import hash_password
+
+from app.messaging.events import create_event
+from app.messaging.email_models import EmailJob
+from app.messaging.publisher import publish_email_event
 
 
 router = APIRouter(prefix="/auth", tags=["Password Reset"])
@@ -36,7 +40,7 @@ def generate_reset_link_token():
 
 
 @router.post("/forgot-password")
-def forgot_password(
+async def forgot_password(
     data: ForgotPasswordRequest,
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db)
@@ -54,7 +58,7 @@ def forgot_password(
 
     now = datetime.now(timezone.utc)
 
-    #to make  the prev unsed otp invavlid
+    # Invalidate previous unused reset codes.
     db.query(PasswordResetCode).filter(
         PasswordResetCode.user_id == user.id,
         PasswordResetCode.used_at.is_(None)
@@ -62,6 +66,7 @@ def forgot_password(
         {"used_at": now},
         synchronize_session=False
     )
+
     if data.method == "link":
         reset_token, code_hash = generate_reset_link_token()
     else:
@@ -74,22 +79,53 @@ def forgot_password(
     )
 
     db.add(reset_code)
-    db.commit()
 
     if data.method == "link":
-        frontend_url = os.getenv("FRONTEND_URL", "http://localhost:5173").rstrip("/")
-        reset_link = f"{frontend_url}/?{urlencode({'reset_token': reset_token})}"
+        db.commit()
+
+        frontend_url = os.getenv(
+            "FRONTEND_URL",
+            "http://localhost:5173"
+        ).rstrip("/")
+
+        reset_link = (
+            f"{frontend_url}/?"
+            f"{urlencode({'reset_token': reset_token})}"
+        )
+
         background_tasks.add_task(
             send_password_reset_link,
             user.email,
             reset_link
         )
+
     else:
-        background_tasks.add_task(
-            send_password_reset_code,
-            user.email,
-            reset_token
+        event = create_event(
+            "password.reset.otp",
+            str(user.tenant_id),
+            {
+                "recipient": user.email,
+                "subject": "Password reset code",
+                "body": (
+                    f"Your password reset code is {reset_token}.\n\n"
+                    "It expires in 10 minutes and can only be used once."
+                )
+            }
         )
+
+        email_job = EmailJob(
+            event_id=event["event_id"],
+            recipient=user.email,
+            subject="Password reset code",
+            body=event["payload"]["body"],
+            status="queued"
+        )
+
+        db.add(email_job)
+        db.commit()
+
+        # OTP gets highest priority.
+        await publish_email_event(event, priority=10)
 
     return generic_response
 
@@ -155,6 +191,7 @@ def reset_password(
             status_code=500,
             detail="Could not reset password"
         )
+
     return {
         "message": "Password reset successful. Please log in again."
     }

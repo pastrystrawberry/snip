@@ -38,3 +38,26 @@ def upload_bytes(object_name: str, data: bytes, content_type: str) -> None:
         length=len(data),
         content_type=content_type
     )
+def generate_presigned_download_url(
+    object_name: str,
+    expires_seconds: int = 3600
+) -> str:
+    from datetime import timedelta
+
+    return minio_client.presigned_get_object(
+        BUCKET_NAME,
+        object_name,
+        expires=timedelta(seconds=expires_seconds)
+    )
+from datetime import timedelta
+
+
+def generate_presigned_download_url(
+    object_name: str,
+    expires_seconds: int = 3600
+) -> str:
+    return minio_client.presigned_get_object(
+        BUCKET_NAME,
+        object_name,
+        expires=timedelta(seconds=expires_seconds)
+    )

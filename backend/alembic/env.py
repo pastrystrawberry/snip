@@ -2,7 +2,7 @@
 from logging.config import fileConfig
 from pathlib import Path
 import sys
-
+from app.messaging.email_models import EmailJob
 from sqlalchemy import engine_from_config, pool
 from alembic import context
 
